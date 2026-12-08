@@ -10,7 +10,7 @@ It features:
 * Store, update, and maintain multiple configs for many kinds of software in one place.
 * Configureable data store
 * Various usage patterns depending on scale
-  * Pull down configs from a centralized location with a REST API and client (confierge) to handle concurrent connections
+  * Pull down configs from a centralized location with a REST API and client (ficus-client) to handle concurrent connections
   * OR import ficus as a library and use its utility functions to manage config data distributed throughout multiple files.
 
 Use cases might include:

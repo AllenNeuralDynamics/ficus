@@ -6,7 +6,7 @@ import threading
 import time
 from pathlib import Path
 
-from confierge.confierge import Confierge
+from ficus_client.ficus_client import FicusClient
 import pytest
 import requests
 import uvicorn
@@ -77,6 +77,6 @@ def ficus_server(tmp_path_factory, store_structure):
 
 
 @pytest.fixture
-def integration_client(ficus_server, tmp_path) -> Confierge:
-    return Confierge(base_url=ficus_server, cache_dir=tmp_path)
+def integration_client(ficus_server, tmp_path) -> FicusClient:
+    return FicusClient(base_url=ficus_server, cache_dir=tmp_path)
 

@@ -1,5 +1,5 @@
 [project]
-name = "confierge"
+name = "ficus-client"
 version = "0.1.4"
 
 readme = "README.md"
