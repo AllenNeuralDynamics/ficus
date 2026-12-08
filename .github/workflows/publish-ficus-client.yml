@@ -1,0 +1,98 @@
+name: Tag and Publish ficus-client
+
+# Releases ficus-client independently of the server. Bump `version` in
+# packages/ficus-client/pyproject.toml and merge: this tags `ficus-client-v<version>`,
+# creates a GitHub Release, and publishes to PyPI.
+#
+# Guard rails:
+#   * A stable version (no a/b/rc/dev suffix) is only released from `main`.
+#   * Other branches (e.g. `dev`) may only release pre-release versions.
+#   * An existing tag is never re-released.
+
+on:
+  push:
+    branches:
+      - main
+      - dev
+    paths:
+      - "packages/ficus-client/**"
+      - ".github/workflows/publish-ficus-client.yml"
+  workflow_dispatch: # build-only dry run, never tags or publishes
+
+env:
+  PKG_DIR: packages/ficus-client
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.info.outputs.version }}
+      tag: ${{ steps.info.outputs.tag }}
+      prerelease: ${{ steps.info.outputs.prerelease }}
+      release: ${{ steps.info.outputs.release }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decide whether to release
+        id: info
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('${PKG_DIR}/pyproject.toml','rb'))['project']['version'])")
+          tag="ficus-client-v${version}"
+          # PEP 440 pre/dev releases: 1.2.3a1, 1.2.3b2, 1.2.3rc1, 1.2.3.dev4
+          if [[ "$version" =~ (a|b|rc|\.dev)[0-9]+ ]]; then prerelease=true; else prerelease=false; fi
+
+          release=true
+          if [ "${GITHUB_EVENT_NAME}" != "push" ]; then
+            echo "::notice::Not a push event; build only."; release=false
+          elif [ "${GITHUB_REF}" != "refs/heads/main" ] && [ "$prerelease" = "false" ]; then
+            echo "::warning::Stable version ${version} on ${GITHUB_REF_NAME}; stable releases only come from main. Skipping."
+            release=false
+          elif git ls-remote --exit-code --tags origin "refs/tags/${tag}" >/dev/null 2>&1; then
+            echo "::notice::Tag ${tag} already exists; nothing to release."; release=false
+          fi
+
+          {
+            echo "version=${version}"
+            echo "tag=${tag}"
+            echo "prerelease=${prerelease}"
+            echo "release=${release}"
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+      - run: uv build
+        working-directory: ${{ env.PKG_DIR }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: ${{ env.PKG_DIR }}/dist/
+
+  release:
+    needs: [check, build]
+    if: needs.check.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/ficus-client/
+    permissions:
+      contents: write # create tag + GitHub Release
+      id-token: write # PyPI trusted publishing (OIDC); no API token needed
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      # Publish first: if PyPI rejects the upload we haven't tagged anything.
+      - uses: pypa/gh-action-pypi-publish@release/v1
+      - name: Create tag and GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
+          PRERELEASE: ${{ needs.check.outputs.prerelease }}
+        run: |
+          args=(--repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "ficus-client ${TAG#ficus-client-}" --generate-notes)
+          [ "$PRERELEASE" = "true" ] && args+=(--prerelease)
+          gh release create "$TAG" "${args[@]}" dist/*

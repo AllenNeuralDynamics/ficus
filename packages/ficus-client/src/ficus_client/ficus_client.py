@@ -26,13 +26,13 @@ def get_cache_dir(appname: str, appauthor: Optional[str] = None, version: Option
     return directory
 
 
-class Confierge:
+class FicusClient:
     """Client for an application to fetch/post configs from ficus, with local caching and validation.
 
     Examples
     --------
-    >>> confierge = Confierge(base_url="http://ficus.test/v1", cache_dir=get_cache_dir("my_app"))
-    >>> config_data = confierge.get_config_safe("my_app")
+    >>> ficus_client = FicusClient(base_url="http://ficus.test/v1", cache_dir=get_cache_dir("my_app"))
+    >>> config_data = ficus_client.get_config_safe("my_app")
     """
 
     cache_dir: Path
@@ -53,7 +53,7 @@ class Confierge:
         self.scopes_url = f"{self.base_url}/v1/scopes"
 
         if cache_dir is None:
-            cache_dir = get_cache_dir("confierge")
+            cache_dir = get_cache_dir("ficus-client")
         self.cache_dir = cache_dir
         self.cache_dir.mkdir(parents=True, exist_ok=True)
 
